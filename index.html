@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Liquidity Scanner</title>
-<script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#09111e;--panel:#121e30;--line:#263750;--muted:#9aabc2;--txt:#eef4ff;--green:#22c58b;--red:#ff6578;--blue:#6ea8ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px system-ui,-apple-system,Segoe UI,sans-serif}
@@ -14,13 +14,13 @@ button{background:#285aa7;border:0;font-weight:750;cursor:pointer}button:disable
 #scan{width:100%;margin-top:9px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .status{color:var(--muted);font-size:12px;margin-top:9px;line-height:1.5}
 .counts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pill{background:#0b1728;border:1px solid var(--line);border-radius:20px;padding:5px 9px;font-size:11px;color:var(--muted)}
-h3{font-size:15px;margin:0 0 10px}.list{display:grid;gap:7px}
+h3{font-size:15px;margin:0 0 10px}.list{display:grid;gap:7px}.setup-columns{display:grid;grid-template-columns:1fr;gap:12px}.long-panel{border-color:#17694f;background:linear-gradient(145deg,#102a27,#121e30)}.short-panel{border-color:#783044;background:linear-gradient(145deg,#301923,#121e30)}.long-panel h3{color:#39dfa4}.short-panel h3{color:#ff8291}.coin.long-coin{border-color:#17694f;background:linear-gradient(100deg,#12382d,#0b1728)}.coin.short-coin{border-color:#783044;background:linear-gradient(100deg,#3b1b29,#0b1728)}.tag{box-shadow:0 0 12px #22c58b22}.tag.short{box-shadow:0 0 12px #ff657822}
 .coin{width:100%;text-align:left;background:#0b1728;border:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:11px}
 .coin b{font-size:14px}.coin small{color:var(--muted);font-size:11px}.tag{font-size:11px;font-weight:800;padding:5px 8px;border-radius:7px;background:#153c32;color:var(--green)}.tag.short{background:#421f2a;color:var(--red)}
 #detail{display:none}.detailhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}.metric{background:#0b1728;border:1px solid var(--line);border-radius:9px;padding:10px;min-width:0}.metric small{display:block;color:var(--muted);font-size:10px;margin-bottom:4px}.metric strong{font-size:13px;overflow-wrap:anywhere}
 #chart{width:100%;height:340px;background:#0a1423;border:1px solid var(--line);border-radius:9px;margin-top:10px}
 .note{font-size:11px;color:var(--muted);line-height:1.5}.empty{color:var(--muted);padding:12px;text-align:center;font-size:12px}
-@media(min-width:600px){.controls{grid-template-columns:2fr 1fr}.metrics{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:600px){.controls{grid-template-columns:2fr 1fr}.metrics{grid-template-columns:repeat(4,1fr)}.setup-columns{grid-template-columns:1fr 1fr}}
 </style></head>
 <body><main>
 <div class="top"><div class="brand">Liquidity Scanner</div><span class="pill">4H trend + 1D momentum + 1H FVG</span></div>
@@ -30,8 +30,10 @@ h3{font-size:15px;margin:0 0 10px}.list{display:grid;gap:7px}
  <div id="status" class="status">Press Scan All Markets. Scanning all eligible USDT perpetual symbols can take several minutes.</div>
  <div class="counts"><span class="pill" id="total">Markets: —</span><span class="pill" id="done">Scanned: 0</span><span class="pill" id="found">Setups: 0</span></div>
 </section>
-<section class="panel"><h3>LONG setups</h3><div id="longs" class="list"><div class="empty">No scan results yet</div></div></section>
-<section class="panel"><h3>SHORT setups</h3><div id="shorts" class="list"><div class="empty">No scan results yet</div></div></section>
+<div class="setup-columns">
+<section class="panel long-panel"><h3>🟢 LONG setups</h3><div id="longs" class="list"><div class="empty">No scan results yet</div></div></section>
+<section class="panel short-panel"><h3>🔴 SHORT setups</h3><div id="shorts" class="list"><div class="empty">No scan results yet</div></div></section>
+</div>
 <section class="panel" id="detail">
  <div class="detailhead"><h3 id="dtitle">Coin details</h3><button id="back" type="button">BACK TO LIST</button></div>
  <div class="metrics">
@@ -88,12 +90,15 @@ function structureTrend(d){
 // Daily confirmation: strong bullish/bearish candle must close outside the previous 10 completed daily candles' range.
 function dailyBreakoutMomentum(d){
  const c=d[d.length-2],prev=d.slice(Math.max(0,d.length-12),d.length-2);
- if(prev.length<5)return 'NEUTRAL';
+ if(prev.length<8)return 'NEUTRAL';
  const priorHigh=Math.max(...prev.map(x=>x.h)),priorLow=Math.min(...prev.map(x=>x.l));
  const range=c.h-c.l;if(range<=0)return 'NEUTRAL';
- const body=Math.abs(c.c-c.o),ratio=body/range,closePos=(c.c-c.l)/range;
- if(c.c>c.o&&c.c>priorHigh&&ratio>=0.65&&closePos>=0.75)return 'LONG';
- if(c.c<c.o&&c.c<priorLow&&ratio>=0.65&&closePos<=0.25)return 'SHORT';
+ const avgRange=prev.reduce((sum,x)=>sum+(x.h-x.l),0)/prev.length;
+ const body=Math.abs(c.c-c.o),bodyRatio=body/range,closePos=(c.c-c.l)/range;
+ // Reject small-range candles: today's full range must be at least 1.35x the prior 10-day average.
+ const strongRange=range>=avgRange*1.35;
+ if(strongRange&&c.c>c.o&&c.c>priorHigh&&bodyRatio>=0.70&&closePos>=0.80)return 'LONG';
+ if(strongRange&&c.c<c.o&&c.c<priorLow&&bodyRatio>=0.70&&closePos<=0.20)return 'SHORT';
  return 'NEUTRAL';
 }
 async function analyze(sym){
@@ -112,7 +117,7 @@ function renderLists(){
  for(const [id,side] of [['longs','LONG'],['shorts','SHORT']]){
   const arr=filtered.filter(x=>x.side===side);$(id).innerHTML='';
   if(!arr.length){$(id).innerHTML='<div class="empty">No matching '+side+' setups</div>';continue}
-  arr.forEach(x=>{const b=document.createElement('button');b.className='coin';b.innerHTML=`<span><b>${x.symbol}</b><br><small>${x.signal} · Entry ${fmt(x.entry)} · SL ${fmt(x.sl)}</small></span><span class="tag ${side==='SHORT'?'short':''}">${side}</span>`;b.onclick=()=>openCoin(x);$(id).appendChild(b)})
+  arr.forEach(x=>{const b=document.createElement('button');b.className='coin '+(side==='LONG'?'long-coin':'short-coin');b.innerHTML=`<span><b>${x.symbol}</b><br><small>${x.signal} · Entry ${fmt(x.entry)} · SL ${fmt(x.sl)}</small></span><span class="tag ${side==='SHORT'?'short':''}">${side}</span>`;b.onclick=()=>openCoin(x);$(id).appendChild(b)})
  }
  $('found').textContent='Setups: '+results.length;
 }
@@ -168,14 +173,16 @@ function renderLiveChart(data,x){
  liveChart.timeScale().fitContent();
 }
 function connectLive(x){
- const stream=`${x.symbol.toLowerCase()}@kline_1h/${x.symbol.toLowerCase()}@ticker`;
+ const stream=`${x.symbol.toLowerCase()}@kline_1h/${x.symbol.toLowerCase()}@markPrice@1s`;
  liveSocket=new WebSocket(`wss://fstream.binance.com/stream?streams=${stream}`);
+ liveSocket.onopen=()=>{$('liveprice').textContent='Live connected';};
+ liveSocket.onclose=()=>{if(selected&&selected.symbol===x.symbol)$('liveprice').textContent='Live feed disconnected';};
+ liveSocket.onerror=()=>{$('liveprice').textContent='Live feed unavailable — refresh or retry';};
  liveSocket.onmessage=ev=>{
   const msg=JSON.parse(ev.data),d=msg.data;
-  if(d.e==='24hrTicker'){$('liveprice').textContent=fmt(+d.c);$('dprice').textContent=fmt(+d.c)}
+  if(d.e==='markPriceUpdate'){$('liveprice').textContent=fmt(+d.p);$('dprice').textContent=fmt(+d.p)}else if(d.e==='24hrTicker'){$('liveprice').textContent=fmt(+d.c);$('dprice').textContent=fmt(+d.c)}
   if(d.e==='kline'&&candleSeries){const k=d.k;candleSeries.update({time:Math.floor(k.t/1000),open:+k.o,high:+k.h,low:+k.l,close:+k.c})}
  };
- liveSocket.onerror=()=>{$('liveprice').textContent='Live feed disconnected'};
 }
 window.addEventListener('resize',()=>{if(liveChart){const el=$('chart');liveChart.applyOptions({width:el.clientWidth})}});
 $('scan').addEventListener('click',scanAll);$('filter').addEventListener('input',renderLists);$('back').addEventListener('click',()=>{$('detail').style.display='none';window.scrollTo({top:0,behavior:'smooth'})});
