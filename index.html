@@ -1,146 +1,132 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Liquidity + FVG Signal</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liquidity Scanner</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#26364f;--muted:#9aabc2;--text:#edf3fb;--green:#22c58b;--red:#ff6678;--blue:#70a7ff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:760px;margin:auto;padding:20px 14px 40px}.brand{font-size:22px;font-weight:750;margin:4px 0 5px}.sub{color:var(--muted);font-size:13px;margin-bottom:18px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px;margin:12px 0}
-label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}
-input,button{font:inherit;border-radius:10px;padding:12px;border:1px solid var(--line);background:#0c1728;color:var(--text)}
-input{width:100%;text-transform:uppercase}button{background:#2859a8;border:0;font-weight:700;width:100%;margin-top:10px}
-.status{font-size:13px;color:var(--muted);margin-top:10px;min-height:20px}
-.signal{font-size:27px;font-weight:800;letter-spacing:.4px}.long{color:var(--green)}.short{color:var(--red)}.wait{color:var(--muted)}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#0c1728;border:1px solid var(--line);border-radius:10px;padding:11px;min-width:0}.metric small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.metric strong{font-size:14px;overflow-wrap:anywhere}
-.note{font-size:12px;line-height:1.5;color:var(--muted)}.foot{font-size:11px;color:var(--muted);text-align:center;margin-top:18px}
-@media(min-width:560px){main{padding-top:30px}.grid{grid-template-columns:repeat(4,1fr)}}
-</style>
-</head>
-<body>
-<main>
-  <div class="brand">Liquidity + FVG Signal</div>
-  <div class="sub">1D direction · 1H liquidity breakout · FVG retest</div>
-  <section class="panel">
-    <label for="symbol">Binance USDT perpetual symbol</label>
-    <input id="symbol" value="BTCUSDT" autocomplete="off" spellcheck="false">
-    <button id="scan">CHECK SIGNAL</button>
-    <div id="status" class="status">Enter a symbol and check for a signal.</div>
-  </section>
-  <section class="panel">
-    <div id="signal" class="signal wait">NO SIGNAL</div>
-    <div id="reason" class="note">A signal appears only when the 1D direction, 1H liquidity breakout, FVG formation and FVG retest conditions match.</div>
-  </section>
-  <section class="panel">
-    <div class="grid">
-      <div class="metric"><small>1D direction</small><strong id="direction">—</strong></div>
-      <div class="metric"><small>Liquidity area</small><strong id="area">—</strong></div>
-      <div class="metric"><small>FVG zone</small><strong id="fvg">—</strong></div>
-      <div class="metric"><small>Stop loss</small><strong id="sl">—</strong></div>
-    </div>
-  </section>
-  <div class="foot">Signal tool only. It does not place orders.</div>
+:root{color-scheme:dark;--bg:#09111e;--panel:#121e30;--line:#263750;--muted:#9aabc2;--txt:#eef4ff;--green:#22c58b;--red:#ff6578;--blue:#6ea8ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:980px;margin:auto;padding:18px 12px 40px}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.brand{font-size:22px;font-weight:800}.sub{color:var(--muted);font-size:12px;margin:4px 0 15px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px;margin:12px 0}
+button,input{font:inherit;border-radius:9px;padding:11px;border:1px solid var(--line);background:#0b1728;color:var(--txt)}
+button{background:#285aa7;border:0;font-weight:750;cursor:pointer}button:disabled{opacity:.55}
+#scan{width:100%;margin-top:9px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.status{color:var(--muted);font-size:12px;margin-top:9px;line-height:1.5}
+.counts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pill{background:#0b1728;border:1px solid var(--line);border-radius:20px;padding:5px 9px;font-size:11px;color:var(--muted)}
+h3{font-size:15px;margin:0 0 10px}.list{display:grid;gap:7px}
+.coin{width:100%;text-align:left;background:#0b1728;border:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:11px}
+.coin b{font-size:14px}.coin small{color:var(--muted);font-size:11px}.tag{font-size:11px;font-weight:800;padding:5px 8px;border-radius:7px;background:#153c32;color:var(--green)}.tag.short{background:#421f2a;color:var(--red)}
+#detail{display:none}.detailhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}.metric{background:#0b1728;border:1px solid var(--line);border-radius:9px;padding:10px;min-width:0}.metric small{display:block;color:var(--muted);font-size:10px;margin-bottom:4px}.metric strong{font-size:13px;overflow-wrap:anywhere}
+canvas{width:100%;height:310px;display:block;background:#0a1423;border:1px solid var(--line);border-radius:9px;margin-top:10px}
+.note{font-size:11px;color:var(--muted);line-height:1.5}.empty{color:var(--muted);padding:12px;text-align:center;font-size:12px}
+@media(min-width:600px){.controls{grid-template-columns:2fr 1fr}.metrics{grid-template-columns:repeat(4,1fr)}}
+</style></head>
+<body><main>
+<div class="top"><div class="brand">Liquidity Scanner</div><span class="pill">1D + 1H · FVG retest</span></div>
+<div class="sub">Automatic Binance USDⓈ-M USDT perpetual market scan</div>
+<section class="panel">
+ <div class="controls"><input id="filter" placeholder="Filter coin e.g. BTCUSDT"><button id="scan">SCAN ALL MARKETS</button></div>
+ <div id="status" class="status">Press Scan All Markets. Scanning all eligible USDT perpetual symbols can take several minutes.</div>
+ <div class="counts"><span class="pill" id="total">Markets: —</span><span class="pill" id="done">Scanned: 0</span><span class="pill" id="found">Setups: 0</span></div>
+</section>
+<section class="panel"><h3>LONG setups</h3><div id="longs" class="list"><div class="empty">No scan results yet</div></div></section>
+<section class="panel"><h3>SHORT setups</h3><div id="shorts" class="list"><div class="empty">No scan results yet</div></div></section>
+<section class="panel" id="detail">
+ <div class="detailhead"><h3 id="dtitle">Coin details</h3><button id="back" type="button">BACK TO LIST</button></div>
+ <div class="metrics">
+  <div class="metric"><small>Signal</small><strong id="dsignal">—</strong></div>
+  <div class="metric"><small>1D direction</small><strong id="ddir">—</strong></div>
+  <div class="metric"><small>Entry / FVG zone</small><strong id="dentry">—</strong></div>
+  <div class="metric"><small>Stop loss</small><strong id="dsl">—</strong></div>
+  <div class="metric"><small>Liquidity range</small><strong id="dliq">—</strong></div>
+  <div class="metric"><small>Last price</small><strong id="dprice">—</strong></div>
+  <div class="metric"><small>Breakout</small><strong id="dbreak">—</strong></div>
+  <div class="metric"><small>FVG</small><strong id="dfvg">—</strong></div>
+ </div>
+ <canvas id="chart" width="900" height="360"></canvas>
+ <div class="note">Chart shows recent closed 1H candles. Horizontal levels mark FVG boundaries and stop loss. Signal is informational; confirm price and risk before trading.</div>
+</section>
+<div class="note">No extra indicators. Scanner uses Binance public market data. The scan may take time and Binance may temporarily limit requests. It does not place orders.</div>
 </main>
 <script>
-const $=id=>document.getElementById(id);
-const fmt=n=>Number.isFinite(n)?n.toPrecision(7).replace(/\.?0+$/,''):'—';
-const set=(id,v)=>$(id).textContent=v;
-const status=t=>set('status',t);
-async function candles(symbol,interval,limit=1500){
-  const url=`https://fapi.binance.com/fapi/v1/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}`;
-  const r=await fetch(url); if(!r.ok) throw new Error(`Binance data error (${r.status}). Check the symbol.`);
-  return (await r.json()).map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}));
-}
-function atr(data,end,period=14){
-  let sum=0,n=0;
-  for(let i=Math.max(1,end-period+1);i<=end;i++){
-    const x=data[i],p=data[i-1];
-    sum+=Math.max(x.h-x.l,Math.abs(x.h-p.c),Math.abs(x.l-p.c));n++;
+const $=id=>document.getElementById(id),fmt=n=>Number.isFinite(n)?Number(n).toPrecision(7).replace(/\.?0+$/,''):'—';
+let results=[],selected=null,allSymbols=[],cancelScan=false;
+const api='https://fapi.binance.com';
+async function getJson(url){const r=await fetch(url);if(!r.ok)throw Error('Binance API error '+r.status);return r.json()}
+async function klines(sym,tf,limit){return(await getJson(`${api}/fapi/v1/klines?symbol=${sym}&interval=${tf}&limit=${limit}`)).map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}))}
+function atr(d,e,p=14){let sum=0,n=0;for(let i=Math.max(1,e-p+1);i<=e;i++){sum+=Math.max(d[i].h-d[i].l,Math.abs(d[i].h-d[i-1].c),Math.abs(d[i].l-d[i-1].c));n++}return n?sum/n:0}
+function detectRange(d,li){
+ // Find a compact completed consolidation before the latest closed candle, then require a close outside it.
+ for(let e=li-1;e>=Math.max(3,li-180);e--){
+  const a=atr(d,e);if(!a)continue;let hi=-Infinity,lo=Infinity,range=null;
+  for(let s=e;s>=Math.max(0,e-72);s--){
+   hi=Math.max(hi,d[s].h);lo=Math.min(lo,d[s].l);const h=hi-lo,count=e-s+1;
+   if(count>=4&&h<=a*3.0)range={start:s,end:e,high:hi,low:lo};
+   if(h>a*5.0)break;
   }
-  return n?sum/n:0;
+  if(range){const c=d[li].c;if(c>range.high)return{...range,side:'LONG'};if(c<range.low)return{...range,side:'SHORT'};}
+ }
+ return null;
 }
-/*
-  Adaptive consolidation scan:
-  - scans the available 1H history, not a fixed 20-candle window
-  - tests every contiguous range of at least 4 candles
-  - accepts ranges whose total height is compact relative to local ATR
-  - keeps the most recent qualifying range
-*/
-function findSideways(data){
-  const end=data.length-2; // ignore the still-forming candle
-  let best=null;
-  for(let e=end;e>=3;e--){
-    const localAtr=atr(data,e,14); if(!localAtr) continue;
-    let hi=-Infinity,lo=Infinity;
-    for(let s=e;s>=0;s--){
-      hi=Math.max(hi,data[s].h);lo=Math.min(lo,data[s].l);
-      const count=e-s+1;
-      if(count<4) continue;
-      const height=hi-lo;
-      if(height>localAtr*5.5) break;
-      if(height<=localAtr*3.2){
-        const candidate={start:s,end:e,high:hi,low:lo};
-        if(!best || candidate.end>best.end || (candidate.end===best.end && candidate.start<best.start)) best=candidate;
-      }
-    }
-    if(best && best.end===e) break;
+function fvgAt(d,i,side){if(i<2)return null;if(side==='LONG'&&d[i].l>d[i-2].h)return{low:d[i-2].h,high:d[i].l,sl:d[i].l,index:i};if(side==='SHORT'&&d[i].h<d[i-2].l)return{low:d[i].h,high:d[i-2].l,sl:d[i].h,index:i};return null}
+async function analyze(sym){
+ const day=await klines(sym,'1d',50),dirC=day[day.length-2],dir=dirC.c>dirC.o?'LONG':dirC.c<dirC.o?'SHORT':'NEUTRAL';
+ if(dir==='NEUTRAL')return null;
+ const h=await klines(sym,'1h',260),li=h.length-2,last=h[li],z=detectRange(h,li);
+ if(!z||z.side!==dir)return null;
+ let f=null;for(let i=li;i>Math.max(z.end+1,li-72);i--){const x=fvgAt(h,i,z.side);if(x&&((z.side==='LONG'&&h[i].c>z.high)||(z.side==='SHORT'&&h[i].c<z.low))){f=x;break}}
+ if(!f)return null;
+ const retest=last.l<=f.high&&last.h>=f.low;
+ return{symbol:sym,side:z.side,dir,price:last.c,zone:z,fvg:f,entry:(f.low+f.high)/2,sl:f.sl,retest,signal:retest?'ENTRY':'WAIT FOR RETEST'};
+}
+function renderLists(){
+ const q=$('filter').value.trim().toUpperCase(),filtered=results.filter(x=>x.symbol.includes(q));
+ for(const [id,side] of [['longs','LONG'],['shorts','SHORT']]){
+  const arr=filtered.filter(x=>x.side===side);$(id).innerHTML='';
+  if(!arr.length){$(id).innerHTML='<div class="empty">No matching '+side+' setups</div>';continue}
+  arr.forEach(x=>{const b=document.createElement('button');b.className='coin';b.innerHTML=`<span><b>${x.symbol}</b><br><small>${x.signal} · Entry ${fmt(x.entry)} · SL ${fmt(x.sl)}</small></span><span class="tag ${side==='SHORT'?'short':''}">${side}</span>`;b.onclick=()=>openCoin(x);$(id).appendChild(b)})
+ }
+ $('found').textContent='Setups: '+results.length;
+}
+async function scanAll(){
+ const btn=$('scan');btn.disabled=true;cancelScan=false;results=[];renderLists();$('done').textContent='Scanned: 0';$('found').textContent='Setups: 0';
+ try{
+  $('status').textContent='Loading Binance USDT perpetual symbols…';
+  const info=await getJson(api+'/fapi/v1/exchangeInfo');
+  allSymbols=info.symbols.filter(s=>s.status==='TRADING'&&s.contractType==='PERPETUAL'&&s.quoteAsset==='USDT').map(s=>s.symbol);
+  $('total').textContent='Markets: '+allSymbols.length;
+  $('status').textContent='Scanning all '+allSymbols.length+' eligible symbols. Keep this page open; this may take several minutes.';
+  let done=0,errors=0;
+  // Conservative concurrency to reduce the chance of hitting exchange request limits.
+  for(let i=0;i<allSymbols.length;i+=4){
+   if(cancelScan)break;
+   const batch=allSymbols.slice(i,i+4);
+   const found=await Promise.all(batch.map(async sym=>{try{return await analyze(sym)}catch(e){errors++;return null}}));
+   found.filter(Boolean).forEach(x=>results.push(x));done+=batch.length;
+   $('done').textContent='Scanned: '+done;
+   renderLists();
+   $('status').textContent=`Scanning markets: ${done}/${allSymbols.length} · Setups found: ${results.length} · Temporary data errors: ${errors}`;
+   await new Promise(r=>setTimeout(r,350));
   }
-  return best;
+  $('status').textContent=cancelScan?'Scan stopped.':'Scan complete: '+done+' markets checked; '+results.length+' setups found.';
+ }catch(e){$('status').textContent='Could not scan markets: '+e.message+' Try again later or check your connection.'}
+ finally{btn.disabled=false;btn.textContent='SCAN ALL MARKETS'}
 }
-function bullishFvg(data,i){return i>=2 && data[i].l>data[i-2].h ? {low:data[i-2].h,high:data[i].l,sl:data[i].l}:null}
-function bearishFvg(data,i){return i>=2 && data[i].h<data[i-2].l ? {low:data[i].h,high:data[i-2].l,sl:data[i].h}:null}
-async function run(){
-  const btn=$('scan');btn.disabled=true;btn.textContent='CHECKING…';
-  set('signal','NO SIGNAL');$('signal').className='signal wait';
-  set('reason','Checking the 1D direction and 1H setup…');
-  ['direction','area','fvg','sl'].forEach(x=>set(x,'—'));
-  try{
-    const symbol=$('symbol').value.trim().toUpperCase();
-    if(!/^[A-Z0-9]{5,30}$/.test(symbol)) throw new Error('Enter a valid symbol, for example BTCUSDT.');
-    status('Loading market candles…');
-    const [daily,hourly]=await Promise.all([candles(symbol,'1d',100),candles(symbol,'1h',1500)]);
-    const d=daily[daily.length-2]; // last closed daily candle
-    const bullish=d.c>d.o, bearish=d.c<d.o;
-    set('direction',bullish?'BULLISH':bearish?'BEARISH':'NEUTRAL');
-    const zone=findSideways(hourly);
-    if(!zone){set('reason','No qualifying sideways liquidity area was found in the available 1H history.');status('Scan complete.');return;}
-    set('area',`${fmt(zone.low)} – ${fmt(zone.high)}`);
-    const last=hourly[hourly.length-2]; // last closed 1H candle
-    let setup=null,side='';
-    if(bullish && last.c>zone.high){
-      side='LONG';
-      // Find the latest bullish FVG formed after the range and before/at breakout.
-      for(let i=hourly.length-2;i>Math.max(zone.end+1,hourly.length-80);i--){
-        const f=bullishFvg(hourly,i);
-        if(f && hourly[i].c>zone.high){setup=f;break;}
-      }
-    }else if(bearish && last.c<zone.low){
-      side='SHORT';
-      for(let i=hourly.length-2;i>Math.max(zone.end+1,hourly.length-80);i--){
-        const f=bearishFvg(hourly,i);
-        if(f && hourly[i].c<zone.low){setup=f;break;}
-      }
-    }
-    if(!side || !setup){
-      set('reason','The latest closed 1H candle has not confirmed a breakout with a matching FVG under the 1D direction.');status('Scan complete.');return;
-    }
-    set('fvg',`${fmt(setup.low)} – ${fmt(setup.high)}`);set('sl',fmt(setup.sl));
-    const touched=last.l<=setup.high && last.h>=setup.low;
-    if(touched){
-      set('signal',`${side} ENTRY`);$('signal').className=`signal ${side==='LONG'?'long':'short'}`;
-      set('reason',`Price has returned into the ${side} FVG after the liquidity breakout. Entry signal condition met.`);
-    }else{
-      set('signal',`WAIT FOR ${side} FVG`);$('signal').className='signal wait';
-      set('reason','Breakout and FVG are present. Wait for price to return into the FVG zone; no entry signal yet.');
-    }
-    status('Scan complete. Last closed candles only.');
-  }catch(e){status(e.message);set('reason','Unable to complete the scan.');}
-  finally{btn.disabled=false;btn.textContent='CHECK SIGNAL';}
+async function openCoin(x){
+ selected=x;$('detail').style.display='block';$('detail').scrollIntoView({behavior:'smooth'});$('dtitle').textContent=x.symbol;
+ $('dsignal').textContent=x.signal+' '+x.side;$('ddir').textContent=x.dir;$('dentry').textContent=fmt(x.entry);$('dsl').textContent=fmt(x.sl);
+ $('dliq').textContent=fmt(x.zone.low)+' – '+fmt(x.zone.high);$('dprice').textContent=fmt(x.price);$('dbreak').textContent=x.side;$('dfvg').textContent=fmt(x.fvg.low)+' – '+fmt(x.fvg.high);
+ try{const h=await klines(x.symbol,'1h',100);drawChart(h.slice(0,-1),x)}catch(e){$('dtitle').textContent=x.symbol+' · chart unavailable: '+e.message}
 }
-$('scan').addEventListener('click',run);
-$('symbol').addEventListener('keydown',e=>{if(e.key==='Enter')run();});
-</script>
-</body>
-</html>
+function drawChart(data,x){
+ const c=$('chart'),ctx=c.getContext('2d'),W=c.width,H=c.height,pad={l:12,r:80,t:15,b:22};
+ ctx.clearRect(0,0,W,H);const vals=data.flatMap(v=>[v.h,v.l]).concat([x.fvg.low,x.fvg.high,x.sl]);let min=Math.min(...vals),max=Math.max(...vals),extra=(max-min)*.08||1;min-=extra;max+=extra;
+ const y=v=>pad.t+(max-v)/(max-min)*(H-pad.t-pad.b),step=(W-pad.l-pad.r)/data.length,cw=Math.max(2,step*.58);
+ ctx.font='12px system-ui';ctx.fillStyle='#9aabc2';ctx.strokeStyle='#263750';ctx.lineWidth=1;
+ for(let k=0;k<5;k++){const yy=pad.t+k*(H-pad.t-pad.b)/4;ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(W-pad.r,yy);ctx.stroke();const val=max-k*(max-min)/4;ctx.fillText(fmt(val),W-pad.r+5,yy+4)}
+ data.forEach((v,i)=>{const xx=pad.l+i*step+step/2,up=v.c>=v.o;ctx.strokeStyle=up?'#22c58b':'#ff6578';ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(xx,y(v.h));ctx.lineTo(xx,y(v.l));ctx.stroke();const top=y(Math.max(v.o,v.c)),bot=y(Math.min(v.o,v.c));ctx.fillRect(xx-cw/2,top,cw,Math.max(1,bot-top))});
+ const line=(v,color,label)=>{const yy=y(v);ctx.strokeStyle=color;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(W-pad.r,yy);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=color;ctx.fillText(label,W-pad.r+5,yy-4)};
+ line(x.fvg.low,'#70a7ff','FVG low');line(x.fvg.high,'#70a7ff','FVG high');line(x.sl,'#ff6578','SL');
+}
+$('scan').addEventListener('click',scanAll);$('filter').addEventListener('input',renderLists);$('back').addEventListener('click',()=>{$('detail').style.display='none';window.scrollTo({top:0,behavior:'smooth'})});
+</script></body></html>
