@@ -22,8 +22,8 @@ canvas{width:100%;height:310px;display:block;background:#0a1423;border:1px solid
 @media(min-width:600px){.controls{grid-template-columns:2fr 1fr}.metrics{grid-template-columns:repeat(4,1fr)}}
 </style></head>
 <body><main>
-<div class="top"><div class="brand">Liquidity Scanner</div><span class="pill">1D + 1H · FVG retest</span></div>
-<div class="sub">Automatic Binance USDⓈ-M USDT perpetual market scan</div>
+<div class="top"><div class="brand">Liquidity Scanner</div><span class="pill">4H trend + 1D momentum + 1H FVG</span></div>
+<div class="sub">Automatic Binance USDⓈ-M USDT perpetual scan · 4H structure trend + strong 1D candle</div>
 <section class="panel">
  <div class="controls"><input id="filter" placeholder="Filter coin e.g. BTCUSDT"><button id="scan">SCAN ALL MARKETS</button></div>
  <div id="status" class="status">Press Scan All Markets. Scanning all eligible USDT perpetual symbols can take several minutes.</div>
@@ -35,7 +35,8 @@ canvas{width:100%;height:310px;display:block;background:#0a1423;border:1px solid
  <div class="detailhead"><h3 id="dtitle">Coin details</h3><button id="back" type="button">BACK TO LIST</button></div>
  <div class="metrics">
   <div class="metric"><small>Signal</small><strong id="dsignal">—</strong></div>
-  <div class="metric"><small>1D direction</small><strong id="ddir">—</strong></div>
+  <div class="metric"><small>4H trend</small><strong id="dtrend">—</strong></div>
+  <div class="metric"><small>1D momentum</small><strong id="ddir">—</strong></div>
   <div class="metric"><small>Entry / FVG zone</small><strong id="dentry">—</strong></div>
   <div class="metric"><small>Stop loss</small><strong id="dsl">—</strong></div>
   <div class="metric"><small>Liquidity range</small><strong id="dliq">—</strong></div>
@@ -69,15 +70,36 @@ function detectRange(d,li){
  return null;
 }
 function fvgAt(d,i,side){if(i<2)return null;if(side==='LONG'&&d[i].l>d[i-2].h)return{low:d[i-2].h,high:d[i].l,sl:d[i].l,index:i};if(side==='SHORT'&&d[i].h<d[i-2].l)return{low:d[i].h,high:d[i-2].l,sl:d[i].h,index:i};return null}
+// 4H trend is read from price structure (higher highs + higher lows / lower highs + lower lows), not an added indicator.
+function structureTrend(d){
+ const end=d.length-2, highs=[],lows=[];
+ for(let i=2;i<end-2;i++){
+  if(d[i].h>d[i-1].h&&d[i].h>d[i-2].h&&d[i].h>=d[i+1].h&&d[i].h>=d[i+2].h)highs.push(d[i].h);
+  if(d[i].l<d[i-1].l&&d[i].l<d[i-2].l&&d[i].l<=d[i+1].l&&d[i].l<=d[i+2].l)lows.push(d[i].l);
+ }
+ if(highs.length<2||lows.length<2)return 'NEUTRAL';
+ const hh=highs.at(-1)>highs.at(-2),hl=lows.at(-1)>lows.at(-2);
+ const lh=highs.at(-1)<highs.at(-2),ll=lows.at(-1)<lows.at(-2);
+ return hh&&hl?'LONG':lh&&ll?'SHORT':'NEUTRAL';
+}
+// Strong daily momentum: body is at least 65% of full candle range and close is in outer 25% of the candle.
+function dailyMomentum(c){
+ const range=c.h-c.l;if(range<=0)return 'NEUTRAL';
+ const body=Math.abs(c.c-c.o),ratio=body/range,closePos=(c.c-c.l)/range;
+ if(c.c>c.o&&ratio>=0.65&&closePos>=0.75)return 'LONG';
+ if(c.c<c.o&&ratio>=0.65&&closePos<=0.25)return 'SHORT';
+ return 'NEUTRAL';
+}
 async function analyze(sym){
- const day=await klines(sym,'1d',50),dirC=day[day.length-2],dir=dirC.c>dirC.o?'LONG':dirC.c<dirC.o?'SHORT':'NEUTRAL';
- if(dir==='NEUTRAL')return null;
+ const [day,four]=await Promise.all([klines(sym,'1d',50),klines(sym,'4h',100)]);
+ const dir=dailyMomentum(day[day.length-2]),trend=structureTrend(four);
+ if(dir==='NEUTRAL'||trend==='NEUTRAL'||dir!==trend)return null;
  const h=await klines(sym,'1h',260),li=h.length-2,last=h[li],z=detectRange(h,li);
  if(!z||z.side!==dir)return null;
  let f=null;for(let i=li;i>Math.max(z.end+1,li-72);i--){const x=fvgAt(h,i,z.side);if(x&&((z.side==='LONG'&&h[i].c>z.high)||(z.side==='SHORT'&&h[i].c<z.low))){f=x;break}}
  if(!f)return null;
  const retest=last.l<=f.high&&last.h>=f.low;
- return{symbol:sym,side:z.side,dir,price:last.c,zone:z,fvg:f,entry:(f.low+f.high)/2,sl:f.sl,retest,signal:retest?'ENTRY':'WAIT FOR RETEST'};
+ return{symbol:sym,side:z.side,dir,trend,price:last.c,zone:z,fvg:f,entry:(f.low+f.high)/2,sl:f.sl,retest,signal:retest?'ENTRY':'WAIT FOR RETEST'};
 }
 function renderLists(){
  const q=$('filter').value.trim().toUpperCase(),filtered=results.filter(x=>x.symbol.includes(q));
@@ -114,7 +136,7 @@ async function scanAll(){
 }
 async function openCoin(x){
  selected=x;$('detail').style.display='block';$('detail').scrollIntoView({behavior:'smooth'});$('dtitle').textContent=x.symbol;
- $('dsignal').textContent=x.signal+' '+x.side;$('ddir').textContent=x.dir;$('dentry').textContent=fmt(x.entry);$('dsl').textContent=fmt(x.sl);
+ $('dsignal').textContent=x.signal+' '+x.side;$('dtrend').textContent=x.trend==='LONG'?'BULLISH':'BEARISH';$('ddir').textContent=x.dir==='LONG'?'STRONG BULLISH':'STRONG BEARISH';$('dentry').textContent=fmt(x.entry);$('dsl').textContent=fmt(x.sl);
  $('dliq').textContent=fmt(x.zone.low)+' – '+fmt(x.zone.high);$('dprice').textContent=fmt(x.price);$('dbreak').textContent=x.side;$('dfvg').textContent=fmt(x.fvg.low)+' – '+fmt(x.fvg.high);
  try{const h=await klines(x.symbol,'1h',100);drawChart(h.slice(0,-1),x)}catch(e){$('dtitle').textContent=x.symbol+' · chart unavailable: '+e.message}
 }
