@@ -18,13 +18,18 @@ h3{font-size:15px;margin:0 0 10px}.list{display:grid;gap:7px}.setup-columns{disp
 .coin{width:100%;text-align:left;background:#0b1728;border:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:11px}
 .coin b{font-size:14px}.coin small{color:var(--muted);font-size:11px}.tag{font-size:11px;font-weight:800;padding:5px 8px;border-radius:7px;background:#153c32;color:var(--green)}.tag.short{background:#421f2a;color:var(--red)}
 #detail{display:none}.detailhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}.metric{background:#0b1728;border:1px solid var(--line);border-radius:9px;padding:10px;min-width:0}.metric small{display:block;color:var(--muted);font-size:10px;margin-bottom:4px}.metric strong{font-size:13px;overflow-wrap:anywhere}
-#chart{width:100%;height:340px;background:#0a1423;border:1px solid var(--line);border-radius:9px;margin-top:10px}
+.chart-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chart-label{font-size:10px;color:var(--muted);font-weight:800;letter-spacing:.06em}
+.tf-buttons{display:flex;gap:5px;flex-wrap:wrap}
+.tf-btn{padding:7px 10px;font-size:12px;background:#0b1728;border:1px solid var(--line);color:var(--muted)}
+.tf-btn.active{background:#285aa7;color:#fff;border:1px solid #6ea8ff}
+#chart{width:100%;height:480px;min-height:380px;background:#0a1423;border:1px solid var(--line);border-radius:9px;margin-top:8px;overflow:hidden}
 .note{font-size:11px;color:var(--muted);line-height:1.5}.empty{color:var(--muted);padding:12px;text-align:center;font-size:12px}
 @media(min-width:600px){.controls{grid-template-columns:2fr 1fr}.metrics{grid-template-columns:repeat(4,1fr)}.setup-columns{grid-template-columns:1fr 1fr}}
 </style></head>
 <body><main>
-<div class="top"><div class="brand">Liquidity Scanner</div><span class="pill">4H trend + 1D momentum + 1H FVG + volatility</span></div>
-<div class="sub">Automatic Binance USDⓈ-M USDT perpetual scan · structure + momentum + FVG + high-volatility confirmation</div>
+<div class="top"><div class="brand">Liquidity Scanner</div><span class="pill">1D momentum + 1H FVG + volatility</span></div>
+<div class="sub">Automatic Binance USDⓈ-M USDT perpetual scan · daily momentum + FVG + high-volatility confirmation</div>
 <section class="panel">
  <div class="controls"><input id="filter" placeholder="Filter coin e.g. BTCUSDT"><button id="scan">SCAN ALL MARKETS</button></div>
  <div id="status" class="status">Press Scan All Markets. Scanning all eligible USDT perpetual symbols can take several minutes.</div>
@@ -38,7 +43,6 @@ h3{font-size:15px;margin:0 0 10px}.list{display:grid;gap:7px}.setup-columns{disp
  <div class="detailhead"><h3 id="dtitle">Coin details</h3><button id="back" type="button">BACK TO LIST</button></div>
  <div class="metrics">
   <div class="metric"><small>Signal</small><strong id="dsignal">—</strong></div>
-  <div class="metric"><small>4H trend</small><strong id="dtrend">—</strong></div>
   <div class="metric"><small>1D momentum</small><strong id="ddir">—</strong></div>
   <div class="metric"><small>Entry / FVG zone</small><strong id="dentry">—</strong></div>
   <div class="metric"><small>Stop loss</small><strong id="dsl">—</strong></div>
@@ -49,9 +53,20 @@ h3{font-size:15px;margin:0 0 10px}.list{display:grid;gap:7px}.setup-columns{disp
   <div class="metric"><small>1H ATR volatility</small><strong id="dvol">—</strong></div>
   <div class="metric"><small>15m fast movement</small><strong id="dfast">—</strong></div>
  </div>
+ <div class="chart-toolbar" aria-label="Chart timeframe">
+  <span class="chart-label">CHART TIMEFRAME</span>
+  <div class="tf-buttons">
+   <button type="button" class="tf-btn" data-tf="1m">1m</button>
+   <button type="button" class="tf-btn" data-tf="5m">5m</button>
+   <button type="button" class="tf-btn active" data-tf="15m">15m</button>
+   <button type="button" class="tf-btn" data-tf="1h">1H</button>
+   <button type="button" class="tf-btn" data-tf="4h">4H</button>
+   <button type="button" class="tf-btn" data-tf="1d">1D</button>
+  </div>
+ </div>
  <div id="chart"></div>
  <div class="metric"><small>Live price</small><strong id="liveprice">Connecting…</strong></div>
- <div class="note">Live 15m Binance candlestick chart for faster price movement. Entry/FVG zone comes from the 1H strategy and is highlighted; SL is marked separately. Live updates require an internet connection. Signal is informational; confirm price and risk before trading.</div>
+ <div class="note">Live Binance candlestick chart. Change timeframe above; price scale, time scale, live price and FVG/Entry/SL levels are displayed. Live updates require an internet connection. Signal is informational; confirm price and risk before trading.</div>
 </section>
 <div class="note">Volatility gate: 1H ATR ≥ 0.65%, plus recent 1-hour 15m-candle range ≥ 0.80% and 15m ATR ≥ 0.22%. All thresholds are configurable in the code. Scanner uses Binance public market data; requests may be rate-limited. It does not place orders.</div>
 </main>
@@ -59,7 +74,7 @@ h3{font-size:15px;margin:0 0 10px}.list{display:grid;gap:7px}.setup-columns{disp
 const $=id=>document.getElementById(id),fmt=n=>Number.isFinite(n)?Number(n).toPrecision(7).replace(/\.?0+$/,''):'—';
 let results=[],selected=null,allSymbols=[],cancelScan=false;
 const api='https://fapi.binance.com';
-let liveSocket=null,liveChart=null,candleSeries=null,priceLine=null,entryLines=[];
+let liveSocket=null,liveChart=null,candleSeries=null,priceLine=null,entryLines=[],selectedTf='15m';
 async function getJson(url){const r=await fetch(url);if(!r.ok)throw Error('Binance API error '+r.status);return r.json()}
 async function klines(sym,tf,limit){return(await getJson(`${api}/fapi/v1/klines?symbol=${sym}&interval=${tf}&limit=${limit}`)).map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}))}
 function atr(d,e,p=14){let sum=0,n=0;for(let i=Math.max(1,e-p+1);i<=e;i++){sum+=Math.max(d[i].h-d[i].l,Math.abs(d[i].h-d[i-1].c),Math.abs(d[i].l-d[i-1].c));n++}return n?sum/n:0}
@@ -77,18 +92,6 @@ function detectRange(d,li){
  return null;
 }
 function fvgAt(d,i,side){if(i<2)return null;if(side==='LONG'&&d[i].l>d[i-2].h)return{low:d[i-2].h,high:d[i].l,sl:d[i].l,index:i};if(side==='SHORT'&&d[i].h<d[i-2].l)return{low:d[i].h,high:d[i-2].l,sl:d[i].h,index:i};return null}
-// 4H trend is read from price structure (higher highs + higher lows / lower highs + lower lows), not an added indicator.
-function structureTrend(d){
- const end=d.length-2, highs=[],lows=[];
- for(let i=2;i<end-2;i++){
-  if(d[i].h>d[i-1].h&&d[i].h>d[i-2].h&&d[i].h>=d[i+1].h&&d[i].h>=d[i+2].h)highs.push(d[i].h);
-  if(d[i].l<d[i-1].l&&d[i].l<d[i-2].l&&d[i].l<=d[i+1].l&&d[i].l<=d[i+2].l)lows.push(d[i].l);
- }
- if(highs.length<2||lows.length<2)return 'NEUTRAL';
- const hh=highs.at(-1)>highs.at(-2),hl=lows.at(-1)>lows.at(-2);
- const lh=highs.at(-1)<highs.at(-2),ll=lows.at(-1)<lows.at(-2);
- return hh&&hl?'LONG':lh&&ll?'SHORT':'NEUTRAL';
-}
 // Daily confirmation: strong bullish/bearish candle must close outside the previous 10 completed daily candles' range.
 function dailyBreakoutMomentum(d){
  const c=d[d.length-2],prev=d.slice(Math.max(0,d.length-12),d.length-2);
@@ -117,9 +120,9 @@ function volatilityCheck(hour,fifteen){
  return{atr1hPct,fastRangePct,atr15mPct,highVol,fastMove,qualified:highVol&&fastMove};
 }
 async function analyze(sym){
- const [day,four]=await Promise.all([klines(sym,'1d',50),klines(sym,'4h',100)]);
- const dir=dailyBreakoutMomentum(day),trend=structureTrend(four);
- if(dir==='NEUTRAL'||trend==='NEUTRAL'||dir!==trend)return null;
+ const day=await klines(sym,'1d',50);
+ const dir=dailyBreakoutMomentum(day);
+ if(dir==='NEUTRAL')return null;
  const [h,m15]=await Promise.all([klines(sym,'1h',260),klines(sym,'15m',100)]);
  const vol=volatilityCheck(h,m15);if(!vol||!vol.qualified)return null;
  const li=h.length-2,last=h[li],z=detectRange(h,li);
@@ -127,7 +130,7 @@ async function analyze(sym){
  let f=null;for(let i=li;i>Math.max(z.end+1,li-72);i--){const x=fvgAt(h,i,z.side);if(x&&((z.side==='LONG'&&h[i].c>z.high)||(z.side==='SHORT'&&h[i].c<z.low))){f=x;break}}
  if(!f)return null;
  const retest=last.l<=f.high&&last.h>=f.low;
- return{symbol:sym,side:z.side,dir,trend,price:last.c,zone:z,fvg:f,entry:(f.low+f.high)/2,sl:f.sl,retest,volatility:vol,signal:retest?'ENTRY':'WAIT FOR RETEST'};
+ return{symbol:sym,side:z.side,dir,price:last.c,zone:z,fvg:f,entry:(f.low+f.high)/2,sl:f.sl,retest,volatility:vol,signal:retest?'ENTRY':'WAIT FOR RETEST'};
 }
 function renderLists(){
  const q=$('filter').value.trim().toUpperCase(),filtered=results.filter(x=>x.symbol.includes(q));
@@ -164,24 +167,39 @@ async function scanAll(){
 }
 async function openCoin(x){
  selected=x;$('detail').style.display='block';$('detail').scrollIntoView({behavior:'smooth'});$('dtitle').textContent=x.symbol;
- $('dsignal').textContent=x.signal+' '+x.side;$('dtrend').textContent=x.trend==='LONG'?'BULLISH':'BEARISH';$('ddir').textContent=x.dir==='LONG'?'DAILY BREAKOUT + STRONG BULLISH':'DAILY BREAKOUT + STRONG BEARISH';$('dentry').textContent=fmt(x.entry);$('dsl').textContent=fmt(x.sl);
+ $('dsignal').textContent=x.signal+' '+x.side;$('ddir').textContent=x.dir==='LONG'?'DAILY BREAKOUT + STRONG BULLISH':'DAILY BREAKOUT + STRONG BEARISH';$('dentry').textContent=fmt(x.entry);$('dsl').textContent=fmt(x.sl);
  $('dliq').textContent=fmt(x.zone.low)+' – '+fmt(x.zone.high);$('dprice').textContent=fmt(x.price);$('dbreak').textContent=x.side;$('dfvg').textContent=fmt(x.fvg.low)+' – '+fmt(x.fvg.high);$('dvol').textContent=x.volatility.atr1hPct.toFixed(2)+'% ATR';$('dfast').textContent=x.volatility.fastRangePct.toFixed(2)+'% / 1h';
- $('liveprice').textContent='Loading…';
- if(liveSocket){liveSocket.close();liveSocket=null}
+ selectedTf='15m';document.querySelectorAll('.tf-btn').forEach(b=>b.classList.toggle('active',b.dataset.tf===selectedTf));
+ await loadChart(selectedTf);
+}
+async function loadChart(tf){
+ if(!selected)return;
+ selectedTf=tf;$('liveprice').textContent='Loading live price…';
+ document.querySelectorAll('.tf-btn').forEach(b=>b.classList.toggle('active',b.dataset.tf===tf));
+ if(liveSocket){liveSocket.onclose=null;liveSocket.close();liveSocket=null}
  try{
-  const h=await klines(x.symbol,'15m',150);
-  renderLiveChart(h.slice(0,-1),x);
-  $('liveprice').textContent=fmt(h[h.length-1].c);
-  connectLive(x);
- }catch(e){$('dtitle').textContent=x.symbol+' · chart unavailable: '+e.message}
+  const data=await klines(selected.symbol,tf,250);
+  if(!selected)return;
+  renderLiveChart(data.slice(0,-1),selected);
+  $('liveprice').textContent=fmt(data[data.length-1].c);$('dprice').textContent=fmt(data[data.length-1].c);
+  connectLive(selected,tf);
+ }catch(e){$('liveprice').textContent='Chart unavailable: '+e.message}
 }
 function renderLiveChart(data,x){
  const el=$('chart');if(liveChart){liveChart.remove();liveChart=null}
  if(typeof LightweightCharts==='undefined'){el.innerHTML='<div class="empty">Chart library did not load. Check internet connection and refresh.</div>';return}
- liveChart=LightweightCharts.createChart(el,{width:el.clientWidth,height:340,layout:{background:{color:'#0a1423'},textColor:'#aabbd0'},grid:{vertLines:{color:'#1b2a40'},horzLines:{color:'#1b2a40'}},rightPriceScale:{borderColor:'#263750'},timeScale:{borderColor:'#263750',timeVisible:true},crosshair:{mode:0}});
- candleSeries=liveChart.addCandlestickSeries({upColor:'#22c58b',downColor:'#ff6578',borderUpColor:'#22c58b',borderDownColor:'#ff6578',wickUpColor:'#22c58b',wickDownColor:'#ff6578'});
+ el.innerHTML='';
+ liveChart=LightweightCharts.createChart(el,{
+  width:Math.max(el.clientWidth,300),height:480,
+  layout:{background:{color:'#0a1423'},textColor:'#d5e2f3',fontSize:12},
+  grid:{vertLines:{color:'#1b2a40'},horzLines:{color:'#1b2a40'}},
+  rightPriceScale:{visible:true,borderVisible:true,borderColor:'#526780',autoScale:true,scaleMargins:{top:0.12,bottom:0.12}},
+  leftPriceScale:{visible:false},
+  timeScale:{visible:true,borderVisible:true,borderColor:'#526780',timeVisible:true,secondsVisible:false,rightOffset:8,barSpacing:7},
+  crosshair:{mode:0},handleScroll:{vertTouchDrag:true},handleScale:{axisPressedMouseMove:true,mouseWheel:true,pinch:true}
+ });
+ candleSeries=liveChart.addCandlestickSeries({upColor:'#22c58b',downColor:'#ff6578',borderUpColor:'#22c58b',borderDownColor:'#ff6578',wickUpColor:'#22c58b',wickDownColor:'#ff6578',priceLineVisible:true,lastValueVisible:true});
  candleSeries.setData(data.map(v=>({time:Math.floor(v.t/1000),open:v.o,high:v.h,low:v.l,close:v.c})));
- // Highlight the FVG entry zone with shaded price lines and mark the suggested entry.
  entryLines=[];
  entryLines.push(candleSeries.createPriceLine({price:x.fvg.low,color:'#70a7ff',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'FVG LOW'}));
  entryLines.push(candleSeries.createPriceLine({price:x.fvg.high,color:'#70a7ff',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'FVG HIGH'}));
@@ -189,18 +207,17 @@ function renderLiveChart(data,x){
  entryLines.push(candleSeries.createPriceLine({price:x.sl,color:'#ff6578',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'STOP'}));
  liveChart.timeScale().fitContent();
 }
-function connectLive(x){
- const stream=`${x.symbol.toLowerCase()}@kline_15m/${x.symbol.toLowerCase()}@markPrice@1s`;
+function connectLive(x,tf){
+ const stream=`${x.symbol.toLowerCase()}@kline_${tf}/${x.symbol.toLowerCase()}@markPrice@1s`;
  liveSocket=new WebSocket(`wss://fstream.binance.com/stream?streams=${stream}`);
- liveSocket.onopen=()=>{$('liveprice').textContent='Live connected';};
- liveSocket.onclose=()=>{if(selected&&selected.symbol===x.symbol)$('liveprice').textContent='Live feed disconnected';};
- liveSocket.onerror=()=>{$('liveprice').textContent='Live feed unavailable — refresh or retry';};
+ liveSocket.onclose=()=>{if(selected&&selected.symbol===x.symbol&&selectedTf===tf)$('liveprice').textContent='Live feed disconnected';};
+ liveSocket.onerror=()=>{$('liveprice').textContent='Live feed unavailable — retry timeframe';};
  liveSocket.onmessage=ev=>{
   const msg=JSON.parse(ev.data),d=msg.data;
-  if(d.e==='markPriceUpdate'){$('liveprice').textContent=fmt(+d.p);$('dprice').textContent=fmt(+d.p)}else if(d.e==='24hrTicker'){$('liveprice').textContent=fmt(+d.c);$('dprice').textContent=fmt(+d.c)}
-  if(d.e==='kline'&&candleSeries){const k=d.k;candleSeries.update({time:Math.floor(k.t/1000),open:+k.o,high:+k.h,low:+k.l,close:+k.c})}
+  if(d.e==='markPriceUpdate'){$('liveprice').textContent=fmt(+d.p);$('dprice').textContent=fmt(+d.p)}
+  if(d.e==='kline'&&candleSeries&&selected&&selected.symbol===x.symbol&&selectedTf===tf){const k=d.k;candleSeries.update({time:Math.floor(k.t/1000),open:+k.o,high:+k.h,low:+k.l,close:+k.c})}
  };
 }
 window.addEventListener('resize',()=>{if(liveChart){const el=$('chart');liveChart.applyOptions({width:el.clientWidth})}});
-$('scan').addEventListener('click',scanAll);$('filter').addEventListener('input',renderLists);$('back').addEventListener('click',()=>{$('detail').style.display='none';window.scrollTo({top:0,behavior:'smooth'})});
+$('scan').addEventListener('click',scanAll);$('filter').addEventListener('input',renderLists);document.querySelectorAll('.tf-btn').forEach(b=>b.addEventListener('click',()=>loadChart(b.dataset.tf))); $('back').addEventListener('click',()=>{$('detail').style.display='none';window.scrollTo({top:0,behavior:'smooth'})});
 </script></body></html>
